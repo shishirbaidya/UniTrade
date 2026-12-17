@@ -9,7 +9,7 @@ __pycache__/
 
 # Uploaded item photos (user data, not source code)
 backend/uploads/
-
+backend/.env
 # Node / React build output
 node_modules/
 dist/
