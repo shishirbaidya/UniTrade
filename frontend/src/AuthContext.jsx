@@ -1,7 +1,6 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { api } from './api.js';
 
-// Holds "who is signed in" for the whole app. user = { id, displayName, role, canTrade } or null.
 const Ctx = createContext(null);
 export const useAuth = () => useContext(Ctx);
 
@@ -17,12 +16,17 @@ export function AuthProvider({ children }) {
 
   useEffect(() => { refresh().finally(() => setReady(true)); }, []);
 
-  const login = async (email, password) => {
-    const r = await api('/auth/login', { method: 'POST', body: { email, password } });
+  const accept = (r) => {
     localStorage.setItem('token', r.token);
     setUser(r.user);
   };
+  const login = async (email, password) => {
+    accept(await api('/auth/login', { method: 'POST', body: { email, password } }));
+  };
+  const loginWithGoogle = useCallback(async (credential) => {
+    accept(await api('/auth/google', { method: 'POST', body: { credential } }));
+  }, []);
   const logout = () => { localStorage.removeItem('token'); setUser(null); };
 
-  return <Ctx.Provider value={{ user, ready, login, logout, refresh }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ user, ready, login, loginWithGoogle, logout, refresh }}>{children}</Ctx.Provider>;
 }

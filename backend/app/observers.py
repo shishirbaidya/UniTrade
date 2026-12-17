@@ -1,11 +1,11 @@
-"""Observer pattern for delivering marketplace events as persisted notifications."""
 from dataclasses import dataclass
 from threading import RLock
 from typing import Protocol
 
 from sqlalchemy.orm import Session
 
-from .models import Notification, NotificationType
+from .mailer import send_notification
+from .models import Account, Notification, NotificationType
 
 
 @dataclass(frozen=True)
@@ -21,8 +21,6 @@ class Observer(Protocol):
 
 
 class Subject:
-    """Publishes an event to a snapshot of its current subscribers."""
-
     def __init__(self):
         self._observers: list[Observer] = []
         self._lock = RLock()
@@ -45,8 +43,6 @@ class Subject:
 
 
 class InAppNotificationObserver:
-    """Subscriber that records the event for the recipient in the current transaction."""
-
     def update(self, db: Session, event: NotificationEvent) -> None:
         db.add(Notification(
             account_id=event.account_id,
@@ -56,5 +52,18 @@ class InAppNotificationObserver:
         ))
 
 
+class EmailNotificationObserver:
+    _emailed = {NotificationType.PURCHASE_REQUEST, NotificationType.REQUEST_ACCEPTED}
+
+    def update(self, db: Session, event: NotificationEvent) -> None:
+        if event.event_type not in self._emailed:
+            return
+        account = db.get(Account, event.account_id)
+        if account is None:
+            return
+        send_notification(account.university_email, account.display_name, event)
+
+
 marketplace_events = Subject()
 marketplace_events.subscribe(InAppNotificationObserver())
+marketplace_events.subscribe(EmailNotificationObserver())

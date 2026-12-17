@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from ..database import get_db
@@ -17,6 +17,17 @@ def mine(user: Account = Depends(current_user), db: Session = Depends(get_db)):
         .where(Notification.account_id == user.id)
         .order_by(Notification.created_at.desc(), Notification.id.desc())
     ))
+
+
+@router.post("/read-all")
+def mark_all_read(user: Account = Depends(current_user), db: Session = Depends(get_db)):
+    result = db.execute(
+        update(Notification)
+        .where(Notification.account_id == user.id, Notification.is_read.is_(False))
+        .values(is_read=True)
+    )
+    db.commit()
+    return {"updated": result.rowcount}
 
 
 @router.post("/{notification_id}/read", response_model=NotificationOut)

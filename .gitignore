@@ -1,7 +1,6 @@
-# Secrets and local settings (keep .env.example)
+# Secrets and local settings
 .env
 .env.*
-!.env.example
 
 # Python
 .venv/

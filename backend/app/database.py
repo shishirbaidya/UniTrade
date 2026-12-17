@@ -1,4 +1,3 @@
-"""A process-wide SQLAlchemy engine and database session factory."""
 from threading import Lock
 
 from sqlalchemy import create_engine
@@ -8,8 +7,6 @@ from .config import settings
 
 
 class Database:
-    """Thread-safe Singleton holding the application's engine and session factory."""
-
     _instance = None
     _lock = Lock()
 
@@ -30,7 +27,6 @@ class Database:
 
 
 database = Database()
-# Keep these module-level names for existing imports; they refer to the Singleton's objects.
 engine = database.engine
 SessionLocal = database.SessionLocal
 
@@ -39,8 +35,19 @@ class Base(DeclarativeBase):
     pass
 
 
+def ensure_schema() -> None:
+    from sqlalchemy import text
+
+    with engine.begin() as conn:
+        conn.execute(text(
+            "ALTER TABLE account ADD COLUMN IF NOT EXISTS auth_provider VARCHAR(20) NOT NULL DEFAULT 'password'"
+        ))
+        conn.execute(text(
+            "ALTER TABLE account ADD COLUMN IF NOT EXISTS avatar_url VARCHAR(500)"
+        ))
+
+
 def get_db():
-    """FastAPI dependency: open a session, hand it to the endpoint, always close it (uncommitted work is rolled back)."""
     db = database.SessionLocal()
     try:
         yield db

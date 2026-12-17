@@ -1,4 +1,3 @@
-"""Pydantic models = the JSON the React app sends and receives. Python snake_case <-> JSON camelCase."""
 from datetime import datetime
 from typing import Optional
 
@@ -12,7 +11,6 @@ class Camel(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, from_attributes=True)
 
 
-# ---- requests ----
 class RegisterIn(Camel):
     email: str
     password: str = Field(min_length=6, max_length=72)
@@ -21,6 +19,9 @@ class RegisterIn(Camel):
 class LoginIn(Camel):
     email: str
     password: str
+
+class GoogleIn(Camel):
+    credential: str = Field(min_length=20)
 
 class NameIn(Camel):
     display_name: str = Field(min_length=1, max_length=100)
@@ -36,7 +37,6 @@ class DecisionIn(Camel):
     decision: Resolution
 
 
-# ---- responses ----
 class AccountOut(Camel):
     id: int
     display_name: str
@@ -47,7 +47,7 @@ class CategoryOut(Camel):
 
 class PhotoOut(Camel):
     id: int
-    image_url: str          # e.g. "/uploads/3f9c...jpg"
+    image_url: str
 
 class ListingOut(Camel):
     id: int

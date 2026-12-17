@@ -12,7 +12,7 @@ from ..security import optional_user, trader, current_user
 from ..services import trade_service
 from ..storage import save_photos
 
-router = APIRouter(prefix="/api", tags=["Listings (FR2, FR3)"])
+router = APIRouter(prefix="/api", tags=["Listings"])
 
 
 @router.get("/categories", response_model=list[CategoryOut])
@@ -23,7 +23,6 @@ def categories(db: Session = Depends(get_db)):
 @router.get("/listings", response_model=list[ListingOut])
 def search(q: Optional[str] = None, categoryId: Optional[int] = None, min: Optional[Decimal] = None,
            max: Optional[Decimal] = None, condition: Optional[ItemCondition] = None, db: Session = Depends(get_db)):
-    """Public: visitors can browse (FR3)."""
     return trade_service.search(db, q, categoryId, min, max, condition)
 
 
@@ -37,7 +36,6 @@ def get_one(listing_id: int, viewer: Optional[Account] = Depends(optional_user),
     return trade_service.get_listing(db, listing_id, viewer)
 
 
-# Creating a listing is a multipart/form-data request: normal text fields + the photo files.
 @router.post("/listings", response_model=ListingOut, status_code=201)
 def publish(title: str = Form(..., max_length=200), description: str = Form(""),
             asking_price: Decimal = Form(..., alias="askingPrice", ge=0, le=99999999),
@@ -45,10 +43,10 @@ def publish(title: str = Form(..., max_length=200), description: str = Form(""),
             item_condition: ItemCondition = Form(..., alias="itemCondition"),
             photos: list[UploadFile] = File(default=[]),
             user: Account = Depends(trader), db: Session = Depends(get_db)):
-    urls = save_photos(photos)                      # 1) validate and store the image files in uploads/
+    urls = save_photos(photos)
     if not urls:
         raise HTTPException(400, "Upload at least one photo of the item")
-    return trade_service.publish_listing(db, user, title, description, asking_price, category_id, item_condition, urls)  # 2) save row + photo paths
+    return trade_service.publish_listing(db, user, title, description, asking_price, category_id, item_condition, urls)
 
 
 @router.put("/listings/{listing_id}", response_model=ListingOut)

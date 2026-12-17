@@ -1,18 +1,17 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { api } from '../api.js';
+import { api, label } from '../api.js';
 import { useAuth } from '../AuthContext.jsx';
+import PageHeader from '../components/PageHeader.jsx';
 
-// FR2: the same form creates (POST /listings) or edits (PUT /listings/{id}) depending on the URL.
-// It is sent as multipart FormData because it carries the photo files, not just text.
 export default function Sell() {
   const { id } = useParams();
   const { user } = useAuth();
   const nav = useNavigate();
   const [cats, setCats] = useState([]);
   const [err, setErr] = useState('');
-  const [files, setFiles] = useState([]);          // newly chosen photo files
-  const [existing, setExisting] = useState([]);    // photos already saved (edit mode)
+  const [files, setFiles] = useState([]);
+  const [existing, setExisting] = useState([]);
   const [f, setF] = useState({ title: '', description: '', askingPrice: '', categoryId: '', itemCondition: 'USED' });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
@@ -34,39 +33,60 @@ export default function Sell() {
     e.preventDefault(); setErr('');
     const fd = new FormData();
     Object.entries(f).forEach(([k, v]) => fd.append(k, v));
-    files.forEach((file) => fd.append('photos', file));      // same field name repeated = a list of files
+    files.forEach((file) => fd.append('photos', file));
     try {
       const saved = await api(id ? `/listings/${id}` : '/listings', { method: id ? 'PUT' : 'POST', body: fd });
       nav(`/listing/${saved.id}`);
     } catch (x) { setErr(x.message); }
   };
 
-  if (!user.canTrade) return <p className="note">Verify your university email before selling.</p>;
+  if (!user.canTrade) return <p className="note">Verify your university email before selling. You can check your account on the profile page.</p>;
   return (
-    <form className="card narrow" onSubmit={submit}>
-      <h1>{id ? 'Edit listing' : 'Sell an item'}</h1>
-
-      <label htmlFor="ph">Photos {id ? '(add more, optional)' : '(required, JPG/PNG/WebP, up to 5)'}</label>
-      <input id="ph" type="file" accept="image/jpeg,image/png,image/webp" multiple required={!id} onChange={pick} />
-      <div className="previews">
-        {existing.map((p) => <img key={p.id} src={p.imageUrl} alt="Saved photo" />)}
-        {files.map((file) => <img key={file.name + file.size} src={URL.createObjectURL(file)} alt={`Preview of ${file.name}`} />)}
+    <>
+    <PageHeader
+      kicker="Selling"
+      title={id ? 'Edit listing' : 'Sell an item'}
+      text="Photo, price, and condition. Other students can request it."
+    />
+    <form className="card narrow form-stack" onSubmit={submit}>
+      <div className="field">
+        <label htmlFor="ph">Photos</label>
+        <p className="field-hint">{id ? 'Add more photos if you want. Optional.' : 'Required. JPG, PNG, or WebP, up to 5.'}</p>
+        <input id="ph" type="file" accept="image/jpeg,image/png,image/webp" multiple required={!id} onChange={pick} />
+        <div className="previews">
+          {existing.map((p) => <img key={p.id} src={p.imageUrl} alt="Saved photo" />)}
+          {files.map((file) => <img key={file.name + file.size} src={URL.createObjectURL(file)} alt={`Preview of ${file.name}`} />)}
+        </div>
       </div>
-
-      <label htmlFor="t">Title (book title and edition, or calculator model)</label>
-      <input id="t" value={f.title} onChange={set('title')} required />
-      <label htmlFor="c">Category</label>
-      <select id="c" value={f.categoryId} onChange={set('categoryId')}>{cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
-      <label htmlFor="co">Condition</label>
-      <select id="co" value={f.itemCondition} onChange={set('itemCondition')}>
-        {['NEW', 'LIKE_NEW', 'USED', 'WORN'].map((c) => <option key={c} value={c}>{c.replace('_', ' ').toLowerCase()}</option>)}
-      </select>
-      <label htmlFor="p">Asking price (৳)</label>
-      <input id="p" type="number" min="0" value={f.askingPrice} onChange={set('askingPrice')} required />
-      <label htmlFor="d">Description (describe any wear)</label>
-      <textarea id="d" rows="4" value={f.description} onChange={set('description')} />
+      <div className="field">
+        <label htmlFor="t">Title</label>
+        <p className="field-hint">Book title and edition, or the calculator model.</p>
+        <input id="t" value={f.title} onChange={set('title')} required />
+      </div>
+      <div className="field">
+        <label htmlFor="c">Category</label>
+        <select id="c" value={f.categoryId} onChange={set('categoryId')}>{cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+      </div>
+      <div className="field">
+        <span id="co">Condition</span>
+        <div className="choice-row" role="radiogroup" aria-labelledby="co">
+          {['NEW', 'LIKE_NEW', 'USED', 'WORN'].map((c) => (
+            <button key={c} type="button" aria-pressed={f.itemCondition === c} onClick={() => setF({ ...f, itemCondition: c })}>{label(c)}</button>
+          ))}
+        </div>
+      </div>
+      <div className="field">
+        <label htmlFor="p">Asking price (Tk)</label>
+        <input id="p" type="number" min="0" value={f.askingPrice} onChange={set('askingPrice')} required />
+      </div>
+      <div className="field">
+        <label htmlFor="d">Description</label>
+        <p className="field-hint">Mention wear, missing pages, or what is included.</p>
+        <textarea id="d" rows="4" value={f.description} onChange={set('description')} />
+      </div>
       <button className="primary">{id ? 'Save changes' : 'Publish listing'}</button>
       {err && <p className="error" role="alert">{err}</p>}
     </form>
+    </>
   );
 }

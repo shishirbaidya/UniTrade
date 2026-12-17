@@ -1,5 +1,3 @@
-"""Start-up file: creates the app, the PostgreSQL tables, the demo data, and wires everything together.
-Run with:  uvicorn app.main:app --reload      (interactive API docs: http://localhost:8000/docs)"""
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -9,19 +7,20 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import models  # noqa: F401  (importing registers the tables)
+from . import models  # noqa: F401
 from .config import settings
-from .database import Base, SessionLocal, engine
+from .database import Base, SessionLocal, engine, ensure_schema
 from .errors import DomainError
 from .routers import admin, auth, community, listings, notifications, requests
 from .seed import seed_if_empty
 
-Path(settings.upload_dir).mkdir(exist_ok=True)
+Path(settings.upload_dir).mkdir(parents=True, exist_ok=True)
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    Base.metadata.create_all(engine)          # CREATE TABLE IF NOT EXISTS ... in PostgreSQL
+    Base.metadata.create_all(engine)
+    ensure_schema()
     with SessionLocal() as db:
         seed_if_empty(db)
     yield
@@ -32,11 +31,9 @@ app = FastAPI(title="UniTrade API", lifespan=lifespan)
 for r in (auth.router, listings.router, requests.router, community.router, admin.router, notifications.router):
     app.include_router(r)
 
-# Uploaded photos are served as /uploads/<file>; the database stores only that path.
 app.mount("/uploads", StaticFiles(directory=settings.upload_dir), name="uploads")
 
 
-# Every error reaches React as {"error": "message"}.
 @app.exception_handler(StarletteHTTPException)
 async def http_error(_: Request, e: StarletteHTTPException):
     return JSONResponse({"error": str(e.detail)}, status_code=e.status_code)

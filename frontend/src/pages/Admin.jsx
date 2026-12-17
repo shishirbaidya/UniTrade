@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
+import PageHeader from '../components/PageHeader.jsx';
 
-// FR7: the administrator either dismisses a report or hides the listing from public view.
 export default function Admin() {
   const [reports, setReports] = useState([]);
   const [err, setErr] = useState('');
@@ -15,8 +15,9 @@ export default function Admin() {
   };
 
   return (
+    <>
+    <PageHeader kicker="Moderation" title="Reported listings" text="Dismiss a report, or hide the listing from the public marketplace." />
     <section className="card">
-      <h1>Reported listings</h1>
       {err && <p className="error" role="alert">{err}</p>}
       {reports.length === 0 && <p className="empty">No open reports.</p>}
       <ul className="list">
@@ -32,5 +33,6 @@ export default function Admin() {
         ))}
       </ul>
     </section>
+    </>
   );
 }

@@ -1,5 +1,3 @@
-"""Initial marketplace categories and local demo accounts; never adds sample listings."""
-
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 

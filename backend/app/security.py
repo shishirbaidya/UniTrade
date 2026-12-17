@@ -1,4 +1,3 @@
-"""Password hashing, login tokens (JWT) and the permission checks used by every protected endpoint."""
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
@@ -25,9 +24,7 @@ def create_token(account_id: int) -> str:
     return jwt.encode(payload, settings.secret_key, algorithm="HS256")
 
 
-# ---- FastAPI dependencies: each endpoint states the permission it needs in its signature ----
 def optional_user(authorization: Optional[str] = Header(default=None), db: Session = Depends(get_db)) -> Optional[Account]:
-    """Visitor -> None. Signed-in student -> Account. The browser sends 'Authorization: Bearer <token>'."""
     if not authorization or not authorization.startswith("Bearer "):
         return None
     try:

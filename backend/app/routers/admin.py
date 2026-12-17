@@ -7,7 +7,7 @@ from ..schemas import DecisionIn, ReportOut
 from ..security import admin
 from ..services import community_service
 
-router = APIRouter(prefix="/api/admin", tags=["Administrator (FR7)"])
+router = APIRouter(prefix="/api/admin", tags=["Administrator"])
 
 
 @router.get("/reports", response_model=list[ReportOut])

@@ -1,5 +1,3 @@
-"""Class diagram: TradeService. Listings (FR2), discovery (FR3), requests (FR5) and completion (FR6).
-Each function is ONE database transaction: db.commit() saves listing and request changes together."""
 from decimal import Decimal
 from typing import Optional
 
@@ -17,7 +15,6 @@ def _not_found() -> HTTPException:
 
 
 def _lock_listing(db: Session, listing_id: int) -> Listing:
-    """SELECT ... FOR UPDATE: PostgreSQL makes other transactions wait on this row until we commit."""
     listing = db.scalar(select(Listing).where(Listing.id == listing_id).with_for_update())
     if listing is None:
         raise _not_found()
@@ -43,7 +40,6 @@ def _close_pending(db: Session, listing: Listing) -> None:
         ))
 
 
-# ---------------- FR2 Listings ----------------
 def publish_listing(db: Session, seller: Account, title: str, description: str, price: Decimal,
                     category_id: int, condition: ItemCondition, image_urls: list[str]) -> Listing:
     listing = Listing(seller=seller, sale_status=SaleStatus.AVAILABLE, hidden=False)
@@ -81,7 +77,6 @@ def _apply(db, listing, title, description, price, category_id, condition, image
         listing.add_photo(url)
 
 
-# ---------------- FR3 Discovery ----------------
 def search(db: Session, q: Optional[str], category_id: Optional[int], min_price: Optional[Decimal],
            max_price: Optional[Decimal], condition: Optional[ItemCondition]) -> list[Listing]:
     stmt = select(Listing).where(Listing.sale_status == SaleStatus.AVAILABLE, Listing.hidden.is_(False))
@@ -99,7 +94,6 @@ def search(db: Session, q: Optional[str], category_id: Optional[int], min_price:
 
 
 def get_listing(db: Session, listing_id: int, viewer: Optional[Account]) -> Listing:
-    """Hidden listings are only visible to their owner and to administrators."""
     listing = db.get(Listing, listing_id)
     if listing is None:
         raise _not_found()
@@ -109,9 +103,7 @@ def get_listing(db: Session, listing_id: int, viewer: Optional[Account]) -> List
     return listing
 
 
-# ---------------- FR5 Requests ----------------
 def submit_request(db: Session, buyer: Account, listing_id: int) -> PurchaseRequest:
-    """Sequence diagram 'Request an item': lock listing, check available, save PENDING request, commit."""
     listing = _lock_listing(db, listing_id)
     if listing.hidden or listing.sale_status != SaleStatus.AVAILABLE:
         raise HTTPException(409, "Item unavailable")
@@ -149,7 +141,6 @@ def incoming_requests(db: Session, owner: Account, listing_id: int) -> list[Purc
 
 
 def _request_for_seller(db: Session, seller: Account, request_id: int) -> PurchaseRequest:
-    """Lock the listing FIRST, then read the request, so we never act on a stale status."""
     listing_id = db.scalar(select(PurchaseRequest.listing_id).where(PurchaseRequest.id == request_id))
     if listing_id is None:
         raise _not_found()
@@ -173,8 +164,6 @@ def decline_request(db: Session, seller: Account, request_id: int) -> PurchaseRe
 
 
 def accept_request(db: Session, seller: Account, request_id: int) -> PurchaseRequest:
-    """Reserves the item and closes competing requests. The row lock makes two simultaneous approvals run one
-    after the other; the second sees RESERVED and fails (HTTP 409): at most one accepted request per item."""
     request = _request_for_seller(db, seller, request_id)
     request.listing.reserve()
     request.accept()
@@ -190,7 +179,6 @@ def accept_request(db: Session, seller: Account, request_id: int) -> PurchaseReq
     return request
 
 
-# ---------------- FR6 Completion ----------------
 def complete_sale(db: Session, seller: Account, request_id: int) -> PurchaseRequest:
     request = _request_for_seller(db, seller, request_id)
     request.complete()

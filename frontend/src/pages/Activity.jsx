@@ -1,73 +1,173 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { api, money, label } from '../api.js';
+import { Link, useSearchParams } from 'react-router-dom';
+import { api, money, label, NOTIFICATIONS_EVENT, notificationsChanged } from '../api.js';
+import { stamp } from '../format.js';
 
-// "Track request" (buyer) and "my listings" (seller) in one place: one account, both roles.
+const TABS = [
+  ['requests', 'Requests'],
+  ['listings', 'Listings'],
+  ['alerts', 'Notifications'],
+];
+
+function Thumb({ listing }) {
+  const src = listing.photos?.[0]?.imageUrl;
+  return src ? <img className="thumb" src={src} alt="" /> : <span className="thumb noimg">No photo</span>;
+}
+
 export default function Activity() {
+  const [params, setParams] = useSearchParams();
+  const tab = TABS.some(([id]) => id === params.get('tab')) ? params.get('tab') : 'requests';
   const [requests, setRequests] = useState([]);
+  const [incoming, setIncoming] = useState([]);
   const [listings, setListings] = useState([]);
   const [notifications, setNotifications] = useState([]);
-  const [notificationError, setNotificationError] = useState('');
+  const [error, setError] = useState('');
+
+  const load = () => {
+    setError('');
+    Promise.all([api('/requests/mine'), api('/listings/mine'), api('/notifications')])
+      .then(async ([reqs, lists, notes]) => {
+        setRequests(reqs);
+        setListings(lists);
+        setNotifications(notes);
+        const groups = await Promise.all(lists.map((listing) => api(`/listings/${listing.id}/requests`).catch(() => [])));
+        setIncoming(groups.flat().sort((a, b) => new Date(b.requestedAt) - new Date(a.requestedAt)));
+      })
+      .catch((e) => setError(e.message));
+  };
+
   useEffect(() => {
-    api('/requests/mine').then(setRequests);
-    api('/listings/mine').then(setListings);
-    api('/notifications').then(setNotifications).catch((e) => setNotificationError(e.message));
+    load();
+    window.addEventListener(NOTIFICATIONS_EVENT, load);
+    return () => window.removeEventListener(NOTIFICATIONS_EVENT, load);
   }, []);
 
   const markRead = async (id) => {
-    setNotificationError('');
+    setError('');
     try {
       const updated = await api(`/notifications/${id}/read`, { method: 'POST' });
-      setNotifications((all) => all.map((n) => n.id === id ? updated : n));
+      setNotifications((all) => all.map((n) => (n.id === id ? updated : n)));
+      notificationsChanged();
     } catch (e) {
-      setNotificationError(e.message);
+      setError(e.message);
     }
   };
 
+  const markAll = async () => {
+    setError('');
+    try {
+      await api('/notifications/read-all', { method: 'POST' });
+      notificationsChanged();
+    } catch (e) {
+      setError(e.message);
+    }
+  };
+
+  const choose = (id) => setParams(id === 'requests' ? {} : { tab: id });
+  const unread = notifications.filter((n) => !n.isRead).length;
+
   return (
     <>
-      <section className="card">
-        <h2>Notifications</h2>
-        {notificationError && <p className="error" role="alert">{notificationError}</p>}
-        {notifications.length === 0 && !notificationError && <p className="empty">You have no notifications yet.</p>}
-        <ul className="list">
-          {notifications.map((n) => (
-            <li key={n.id} className="row between">
-              <span>
-                <Link to={n.link}>{n.message}</Link><br />
-                <small>{new Date(n.createdAt).toLocaleString()}</small>
-              </span>
-              {n.isRead
-                ? <span className="badge">Read</span>
-                : <button onClick={() => markRead(n.id)}>Mark read</button>}
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section className="card">
-        <h2>Items I requested</h2>
-        {requests.length === 0 && <p className="empty">You have not requested anything yet. <Link to="/browse">Browse items</Link></p>}
-        <ul className="list">
-          {requests.map((r) => (
-            <li key={r.id} className="row between">
-              <Link to={`/listing/${r.listing.id}`}>{r.listing.title}</Link>
-              <span className={`badge ${r.status}`}>{label(r.status)}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section className="card">
-        <h2>My listings</h2>
-        {listings.length === 0 && <p className="empty">Nothing listed yet. <Link to="/sell">Sell an item</Link></p>}
-        <ul className="list">
-          {listings.map((l) => (
-            <li key={l.id} className="row between">
-              <Link to={`/listing/${l.id}`}>{l.title} · {money(l.askingPrice)}</Link>
-              <span className={`badge ${l.saleStatus}`}>{label(l.saleStatus)}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <header className="page-head">
+        <div>
+          <p className="eyebrow">Account</p>
+          <h1>Activity</h1>
+        </div>
+      </header>
+      <div className="tabs" role="tablist">
+        {TABS.map(([id, title]) => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => choose(id)}>
+            {title}{id === 'alerts' && unread > 0 ? ` ${unread}` : ''}
+          </button>
+        ))}
+      </div>
+      {error && <p className="error" role="alert">{error}</p>}
+
+      {tab === 'requests' && (
+        <section>
+          <h2 className="block-title">On my listings</h2>
+          {incoming.length === 0 && <p className="empty-box">No one has requested your items.</p>}
+          <ul className="records">
+            {incoming.map((r) => (
+              <li key={`in-${r.id}`}>
+                <Link className="record" to={`/listing/${r.listing.id}`}>
+                  <Thumb listing={r.listing} />
+                  <span className="record-copy">
+                    <strong>{r.listing.title}</strong>
+                    <span>{r.buyer.displayName} · {money(r.listing.askingPrice)}</span>
+                    <time dateTime={r.requestedAt}>Requested {stamp(r.requestedAt).full}</time>
+                  </span>
+                  <span className={`badge ${r.status}`}>{label(r.status)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <h2 className="block-title">Sent by me</h2>
+          {requests.length === 0 && <p className="empty-box">You have not requested an item. <Link to="/browse">Browse listings</Link></p>}
+          <ul className="records">
+            {requests.map((r) => (
+              <li key={`out-${r.id}`}>
+                <Link className="record" to={`/listing/${r.listing.id}`}>
+                  <Thumb listing={r.listing} />
+                  <span className="record-copy">
+                    <strong>{r.listing.title}</strong>
+                    <span>{money(r.listing.askingPrice)} · {r.listing.seller.displayName}</span>
+                    <time dateTime={r.requestedAt}>Requested {stamp(r.requestedAt).full}</time>
+                  </span>
+                  <span className={`badge ${r.status}`}>{label(r.status)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {tab === 'listings' && (
+        <section>
+          <div className="row between section-tools">
+            <p className="meta">{listings.length === 1 ? '1 listing' : `${listings.length} listings`}</p>
+            <Link className="btn btn-primary" to="/sell">List an item</Link>
+          </div>
+          {listings.length === 0 && <p className="empty-box">Nothing listed yet.</p>}
+          <ul className="records">
+            {listings.map((l) => (
+              <li key={l.id}>
+                <Link className="record" to={`/listing/${l.id}`}>
+                  <Thumb listing={l} />
+                  <span className="record-copy">
+                    <strong>{l.title}</strong>
+                    <span>{money(l.askingPrice)} · {label(l.itemCondition)}</span>
+                    <time dateTime={l.postedAt}>Listed {stamp(l.postedAt).full}</time>
+                  </span>
+                  <span className={`badge ${l.saleStatus}`}>{label(l.saleStatus)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {tab === 'alerts' && (
+        <section>
+          <div className="row between section-tools">
+            <p className="meta">Email is only for a new account, a request, and an accepted request.</p>
+            {unread > 0 && <button type="button" onClick={markAll}>Mark all read</button>}
+          </div>
+          {notifications.length === 0 && !error && <p className="empty-box">No notifications yet.</p>}
+          <ul className="notes">
+            {notifications.map((n) => (
+              <li key={n.id} className={n.isRead ? 'note-row' : 'note-row unread'}>
+                <span className="note-type">{label(n.eventType)}</span>
+                <Link to={n.link} onClick={() => { if (!n.isRead) markRead(n.id); }}>{n.message}</Link>
+                <time dateTime={n.createdAt}>{stamp(n.createdAt).full}</time>
+                {n.isRead
+                  ? <span className="badge">Read</span>
+                  : <button type="button" className="text-btn" onClick={() => markRead(n.id)}>Mark read</button>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </>
   );
 }

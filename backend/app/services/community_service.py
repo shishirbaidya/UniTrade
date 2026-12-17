@@ -1,4 +1,3 @@
-"""FR4 Messaging and FR7 Moderation."""
 from fastapi import HTTPException
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
@@ -8,7 +7,6 @@ from ..observers import NotificationEvent, marketplace_events
 
 
 def send_message(db: Session, sender: Account, listing_id: int, recipient_id: int, body: str) -> Message:
-    """A message is always between the listing's seller and exactly one other student."""
     listing, recipient = db.get(Listing, listing_id), db.get(Account, recipient_id)
     if listing is None or recipient is None:
         raise HTTPException(404, "Not found")
@@ -27,7 +25,6 @@ def send_message(db: Session, sender: Account, listing_id: int, recipient_id: in
 
 
 def inbox(db: Session, user: Account) -> list[Message]:
-    """Privacy rule: only messages where the user is sender or recipient are ever returned."""
     return list(db.scalars(select(Message).where(or_(Message.sender_id == user.id, Message.recipient_id == user.id))
                            .order_by(Message.sent_at)))
 

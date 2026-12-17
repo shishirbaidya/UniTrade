@@ -7,7 +7,7 @@ from ..schemas import MessageIn, MessageOut, ReportIn, ReportOut
 from ..security import current_user, trader
 from ..services import community_service
 
-router = APIRouter(prefix="/api", tags=["Messaging and reporting (FR4, FR7)"])
+router = APIRouter(prefix="/api", tags=["Messaging and reporting"])
 
 
 @router.get("/messages", response_model=list[MessageOut])

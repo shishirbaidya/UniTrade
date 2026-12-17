@@ -7,7 +7,7 @@ from ..schemas import RequestOut
 from ..security import current_user, trader
 from ..services import trade_service
 
-router = APIRouter(prefix="/api", tags=["Requests and completion (FR5, FR6)"])
+router = APIRouter(prefix="/api", tags=["Requests and completion"])
 
 
 @router.post("/listings/{listing_id}/requests", response_model=RequestOut, status_code=201)

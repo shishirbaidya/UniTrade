@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { Search } from 'lucide-react';
 import { api } from '../api.js';
+import CategoryIcon from '../components/CategoryIcon.jsx';
 import ListingTile from '../components/ListingTile.jsx';
 
 const STEPS = [
-  ['List it', 'Upload a photo, set a price and describe any wear.'],
-  ['Message', 'Ask the seller about condition or availability.'],
-  ['Request', 'Send a purchase request. The seller accepts one and the item is reserved for you.'],
-  ['Meet on campus', 'Inspect the item, pay in person, and the seller marks it sold.'],
+  ['List', 'Add a photo, a price, and the condition.'],
+  ['Message', 'Ask the seller about the item. Chat stays in the app.'],
+  ['Request', 'The seller accepts one request and the item is reserved.'],
+  ['Meet', 'Hand it over on campus. The seller marks the sale complete.'],
 ];
 
 export default function Home() {
@@ -26,7 +28,7 @@ export default function Home() {
       .catch((error) => { if (active) setLoadError(error.message); })
       .finally(() => { if (active) setCategoriesLoading(false); });
     api('/listings')
-      .then((all) => { if (active) setLatest(all.slice(0, 8)); }) // newest first
+      .then((all) => { if (active) setLatest(all.slice(0, 8)); })
       .catch((error) => { if (active) setLoadError(error.message); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -36,14 +38,23 @@ export default function Home() {
 
   return (
     <>
-      <section className="hero">
-        <div className="hero-copy">
-          <p className="eyebrow">North South University · Student marketplace</p>
-          <h1>Good finds.<br />Right here on campus.</h1>
-          <p className="lead">Pass books, calculators and everyday essentials from one student to another. Find what you need and meet up on campus.</p>
+      <section className="landing">
+        <img
+          className="landing-photo"
+          src="/nsu-campus.jpg"
+          alt="Courtyard of North South University, Bashundhara"
+          width="1600"
+          height="1200"
+          fetchPriority="high"
+        />
+        <div className="landing-copy">
+          <p className="eyebrow">North South University</p>
+          <h1>UniTrade</h1>
+          <p className="lead">NSU students sell books, calculators, and other things they no longer need. You meet on campus and pay in person.</p>
           <form className="herosearch" onSubmit={search} role="search">
             <label htmlFor="hq" className="sr">Search items</label>
-            <input id="hq" placeholder="Search books, calculators and more" value={q} onChange={(e) => setQ(e.target.value)} />
+            <Search size={18} aria-hidden="true" />
+            <input id="hq" placeholder="Search books, calculators, electronics" value={q} onChange={(e) => setQ(e.target.value)} />
             <button className="search-submit" type="submit">Search</button>
           </form>
           <div className="hero-actions">
@@ -51,39 +62,42 @@ export default function Home() {
             <Link className="btn btn-secondary" to="/sell">List an item</Link>
           </div>
         </div>
-        <aside className="hero-aside" aria-label="How the campus marketplace works">
-          <h2>A simpler campus exchange</h2>
-          <ul className="hero-points">
-            <li><span aria-hidden="true">01</span><div>Explore useful things listed by fellow students.</div></li>
-            <li><span aria-hidden="true">02</span><div>Message and agree on a convenient campus meetup.</div></li>
-            <li><span aria-hidden="true">03</span><div>Inspect the item and complete the handover in person.</div></li>
+      </section>
+
+      <section className="content-section">
+        <div className="section-heading">
+          <h2>Categories</h2>
+        </div>
+        {cats.length > 0 ? (
+          <ul className="cats">
+            {cats.map((c) => (
+              <li key={c.id}>
+                <Link to={`/browse?categoryId=${c.id}`}>
+                  <CategoryIcon name={c.name} size={20} />
+                  <span>{c.name}</span>
+                </Link>
+              </li>
+            ))}
           </ul>
-        </aside>
+        ) : (
+          <p className="empty" role={categoriesLoading ? 'status' : undefined}>{categoriesLoading ? 'Loading categories…' : 'Categories are not available right now.'}</p>
+        )}
       </section>
 
       <section className="content-section">
         <div className="section-heading">
-          <div><p className="eyebrow">Explore</p><h2>Shop by category</h2></div>
+          <h2>Latest</h2>
+          <Link to="/browse">All listings</Link>
         </div>
-        {cats.length > 0
-          ? <ul className="cats">{cats.map((c) => <li key={c.id}><Link to={`/browse?categoryId=${c.id}`}>{c.name}</Link></li>)}</ul>
-          : <p className="empty" role={categoriesLoading ? 'status' : undefined}>{categoriesLoading ? 'Loading categories…' : 'Categories will appear here when the catalog is available.'}</p>}
-      </section>
-
-      <section className="content-section">
-        <div className="section-heading">
-          <div><p className="eyebrow">Fresh from campus</p><h2>Recently listed</h2></div>
-          <Link to="/browse">See all listings <span aria-hidden="true">→</span></Link>
-        </div>
-        {loadError && <p className="error" role="alert">Could not load the marketplace. Check that the backend is running and try refreshing.</p>}
+        {loadError && <p className="error" role="alert">Could not load listings. Check that the backend is running.</p>}
         {loading && <p className="empty" role="status">Loading listings…</p>}
-        {!loading && !loadError && latest.length === 0 && <p className="empty">No listings yet. <Link to="/sell">Be the first to list an item.</Link></p>}
+        {!loading && !loadError && latest.length === 0 && <p className="empty">No listings yet. <Link to="/sell">List an item.</Link></p>}
         <ul className="grid">{latest.map((l) => <li key={l.id}><ListingTile l={l} /></li>)}</ul>
       </section>
 
       <section className="content-section">
         <div className="section-heading">
-          <div><p className="eyebrow">Simple from start to finish</p><h2>How UniTrade works</h2></div>
+          <h2>How a sale works</h2>
         </div>
         <ol className="steps">
           {STEPS.map(([title, text]) => <li key={title}><h3>{title}</h3><p>{text}</p></li>)}
